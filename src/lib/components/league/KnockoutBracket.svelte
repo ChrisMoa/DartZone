@@ -87,7 +87,10 @@
 	<div class="bracket">
 		{#each bracketRounds as round, roundIdx}
 			{@const isLastRound = roundIdx === bracketRounds.length - 1}
-			<div class="bracket-round">
+			{@const prevRoundName = roundIdx > 0 ? bracketRounds[roundIdx - 1].name : null}
+			{@const isThirdPlace = round.name === 'Spiel um Platz 3'}
+			{@const prevIsThirdPlace = prevRoundName === 'Spiel um Platz 3'}
+			<div class="bracket-round" class:bracket-round--detached={isThirdPlace}>
 				<div class="bracket-round-title">{round.name}</div>
 				<div class="bracket-round-matches">
 					{#each round.slots as slot, slotIdx}
@@ -98,8 +101,10 @@
 						{@const isOdd = slotIdx % 2 === 0}
 
 						<div class="bracket-cell">
-							<!-- in-connector from previous round -->
-							{#if roundIdx > 0}
+							<!-- in-connector from previous round (suppressed for 'Spiel um Platz 3'
+								 and for the round directly after it, since 3rd-place is a sibling
+								 not a feeder) -->
+							{#if roundIdx > 0 && !isThirdPlace && !prevIsThirdPlace}
 								<div class="bracket-conn-in"
 									class:bracket-conn-in--winner={!!winnerId}
 								></div>
@@ -185,8 +190,8 @@
 								{/if}
 							</div>
 
-							<!-- out-connector to next round -->
-							{#if !isLastRound}
+							<!-- out-connector to next round (suppressed for 'Spiel um Platz 3') -->
+							{#if !isLastRound && !isThirdPlace}
 								<div class="bracket-conn-out"
 									class:bracket-conn-out--winner={!!winnerId}
 									class:bracket-conn-out--top={isOdd}
