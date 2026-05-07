@@ -66,6 +66,9 @@ export interface AnimationAssetRepository {
 
 export interface ThrowRepository {
 	saveBatch(throws: DartThrow[]): Promise<void>;
+	appendOne(t: DartThrow & { leg_number: number }): Promise<void>;
+	deleteById(id: string): Promise<boolean>;
+	deleteByMatchAndLeg(matchId: string, legNumber: number): Promise<void>;
 	getByMatch(matchId: string): Promise<DartThrow[]>;
 	getByPlayer(playerId: string): Promise<DartThrow[]>;
 	getByMatchAndLeg(matchId: string, legNumber: number): Promise<DartThrow[]>;

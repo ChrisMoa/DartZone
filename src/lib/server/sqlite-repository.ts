@@ -717,6 +717,40 @@ export class SqliteThrowRepository implements ThrowRepository {
 		insertAll(throws);
 	}
 
+	async appendOne(t: DartThrow & { leg_number: number }): Promise<void> {
+		this.db
+			.prepare(
+				`INSERT OR IGNORE INTO dart_throws
+					(id, match_id, leg_number, player_id, turn_number, dart_number, sector, multiplier, score, remaining_score, is_bust, thrown_at)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+			)
+			.run(
+				t.id ?? generateId(),
+				t.game_id,
+				t.leg_number,
+				t.player_id,
+				t.turn_number,
+				t.dart_number,
+				t.sector,
+				t.multiplier,
+				t.score,
+				t.remaining_score,
+				t.is_bust ? 1 : 0,
+				t.thrown_at ?? now()
+			);
+	}
+
+	async deleteById(id: string): Promise<boolean> {
+		const result = this.db.prepare('DELETE FROM dart_throws WHERE id = ?').run(id);
+		return result.changes > 0;
+	}
+
+	async deleteByMatchAndLeg(matchId: string, legNumber: number): Promise<void> {
+		this.db
+			.prepare('DELETE FROM dart_throws WHERE match_id = ? AND leg_number = ?')
+			.run(matchId, legNumber);
+	}
+
 	async getByMatch(matchId: string): Promise<DartThrow[]> {
 		const rows = this.db
 			.prepare('SELECT * FROM dart_throws WHERE match_id = ? ORDER BY leg_number, turn_number, dart_number')

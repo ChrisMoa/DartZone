@@ -17,6 +17,7 @@
 	import { deserialize } from '$app/forms';
 	import { getContext } from 'svelte';
 	import { createGameState, type GameStore, type GameSnapshot } from '$lib/stores/game.svelte.js';
+	import { rebuildSnapshotFromThrows } from '$lib/utils/game-rebuild.js';
 	import { createCricketGameState, type CricketGameStore } from '$lib/stores/cricket-game.svelte.js';
 	import { createAnimationStore } from '$lib/stores/animation.svelte.js';
 	import type { SettingsStore } from '$lib/stores/settings.svelte.js';
@@ -206,50 +207,124 @@
 		}
 	});
 
-	// On mount: try to restore in-progress game from localStorage
+	// On mount: try to restore in-progress game.
+	// Priority: localStorage snapshot (same browser) → server-side throws (different device).
 	$effect(() => {
 		if (!browser) return;
 		if (matchStarted || matchCompleted || isCricket) return;
 		if (data.match.status !== 'in_progress') return;
 
-		const snap = loadSnapshot();
-		if (!snap) return;
-		// Only restore if snapshot leg matches current leg number on server
 		const expectedLeg = data.match.home_legs_won + data.match.away_legs_won + 1;
-		if (snap.leg_number !== expectedLeg) {
-			clearSnapshot();
+		const snap = loadSnapshot();
+
+		if (snap && snap.leg_number === expectedLeg) {
+			// Same-browser fast path
+			const hi = data.homePlayers.findIndex(
+				(p: typeof data.homePlayers[number]) => p.id === snap.home_player.id
+			);
+			const ai = data.awayPlayers.findIndex(
+				(p: typeof data.awayPlayers[number]) => p.id === snap.away_player.id
+			);
+			if (hi >= 0) homePlayerIndex = hi;
+			if (ai >= 0) awayPlayerIndex = ai;
+
+			game = createGameState({
+				match_id: data.match.id,
+				leg_number: snap.leg_number,
+				home_player: snap.home_player,
+				away_player: snap.away_player,
+				starting_score: snap.starting_score,
+				softCheckout: snap.softCheckout,
+				restore: {
+					id: snap.id,
+					home_remaining: snap.home_remaining,
+					away_remaining: snap.away_remaining,
+					current_player_id: snap.current_player_id,
+					current_turn: snap.current_turn,
+					current_dart: snap.current_dart,
+					throws: snap.throws,
+					status: snap.status,
+					winner_player_id: snap.winner_player_id
+				}
+			});
+			softCheckout = snap.softCheckout;
+			legNumber = snap.leg_number;
+			matchStarted = true;
+			pushLiveState();
 			return;
 		}
 
-		// Resolve player indices so player selectors stay in sync
-		const hi = data.homePlayers.findIndex((p: typeof data.homePlayers[number]) => p.id === snap.home_player.id);
-		const ai = data.awayPlayers.findIndex((p: typeof data.awayPlayers[number]) => p.id === snap.away_player.id);
-		if (hi >= 0) homePlayerIndex = hi;
-		if (ai >= 0) awayPlayerIndex = ai;
+		if (snap) {
+			// Stale snapshot for a different leg — discard it and fall through to server fallback
+			clearSnapshot();
+		}
 
-		game = createGameState({
-			match_id: data.match.id,
-			leg_number: snap.leg_number,
-			home_player: snap.home_player,
-			away_player: snap.away_player,
-			starting_score: snap.starting_score,
-			softCheckout: snap.softCheckout,
-			restore: {
-				id: snap.id,
-				home_remaining: snap.home_remaining,
-				away_remaining: snap.away_remaining,
-				current_player_id: snap.current_player_id,
-				current_turn: snap.current_turn,
-				current_dart: snap.current_dart,
-				throws: snap.throws,
-				status: snap.status,
-				winner_player_id: snap.winner_player_id
+		// Cross-device fallback: rebuild from persisted throws
+		(async () => {
+			try {
+				const res = await fetch(
+					`/api/matches/${data.match.id}/throws?leg=${expectedLeg}`
+				);
+				if (!res.ok) return;
+				const body = (await res.json()) as { throws: DartThrow[] };
+				if (!Array.isArray(body.throws) || body.throws.length === 0) return;
+
+				// Need known players for the rebuild. Look them up from the throws.
+				const throwsByPlayerId = new Set(body.throws.map((t) => t.player_id));
+				const homePlayer = data.homePlayers.find((p: typeof data.homePlayers[number]) =>
+					throwsByPlayerId.has(p.id)
+				);
+				const awayPlayer = data.awayPlayers.find((p: typeof data.awayPlayers[number]) =>
+					throwsByPlayerId.has(p.id)
+				);
+				if (!homePlayer || !awayPlayer) return;
+
+				const hi = data.homePlayers.findIndex(
+					(p: typeof data.homePlayers[number]) => p.id === homePlayer.id
+				);
+				const ai = data.awayPlayers.findIndex(
+					(p: typeof data.awayPlayers[number]) => p.id === awayPlayer.id
+				);
+				if (hi >= 0) homePlayerIndex = hi;
+				if (ai >= 0) awayPlayerIndex = ai;
+
+				const rebuilt = rebuildSnapshotFromThrows({
+					throws: body.throws,
+					matchId: data.match.id,
+					homePlayer,
+					awayPlayer,
+					startingScore,
+					softCheckout,
+					legNumber: expectedLeg
+				});
+
+				game = createGameState({
+					match_id: data.match.id,
+					leg_number: rebuilt.leg_number,
+					home_player: rebuilt.home_player,
+					away_player: rebuilt.away_player,
+					starting_score: rebuilt.starting_score,
+					softCheckout: rebuilt.softCheckout,
+					restore: {
+						id: rebuilt.id,
+						home_remaining: rebuilt.home_remaining,
+						away_remaining: rebuilt.away_remaining,
+						current_player_id: rebuilt.current_player_id,
+						current_turn: rebuilt.current_turn,
+						current_dart: rebuilt.current_dart,
+						throws: rebuilt.throws,
+						status: rebuilt.status,
+						winner_player_id: rebuilt.winner_player_id
+					}
+				});
+				legNumber = rebuilt.leg_number;
+				matchStarted = true;
+				pushLiveState();
+				persistSnapshot(game);
+			} catch (err) {
+				console.error('Failed to rebuild from server throws:', err);
 			}
-		});
-		softCheckout = snap.softCheckout;
-		legNumber = snap.leg_number;
-		matchStarted = true;
-		pushLiveState();
+		})();
 	});
 
 	// Persist game snapshot whenever throws change
@@ -461,16 +536,57 @@
 		}).catch(() => {});
 	}
 
+	async function persistThrowToServer(t: DartThrow, legNum: number) {
+		// Cricket game store creates DartThrow-shaped objects too; only standard
+		// gets the durable per-throw store right now (cricket follow-up).
+		if (isCricket) return;
+		try {
+			await fetch(`/api/matches/${data.match.id}/throws`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					id: t.id,
+					player_id: t.player_id,
+					turn_number: t.turn_number,
+					dart_number: t.dart_number,
+					sector: t.sector,
+					multiplier: t.multiplier,
+					score: t.score,
+					remaining_score: t.remaining_score,
+					is_bust: t.is_bust,
+					thrown_at: t.thrown_at,
+					leg_number: legNum
+				})
+			});
+		} catch (err) {
+			console.error('persistThrowToServer failed:', err);
+		}
+	}
+
+	async function deleteThrowOnServer(throwId: string) {
+		if (isCricket) return;
+		try {
+			await fetch(
+				`/api/matches/${data.match.id}/throws?id=${encodeURIComponent(throwId)}`,
+				{ method: 'DELETE' }
+			);
+		} catch (err) {
+			console.error('deleteThrowOnServer failed:', err);
+		}
+	}
+
 	function handleHit(event: { sector: SectorValue; multiplier: Multiplier; score: number }) {
 		const g = activeGame;
 		if (!g || g.status === 'completed') return;
 		try {
-			g.registerThrow(event.sector, event.multiplier);
+			const dt = g.registerThrow(event.sector, event.multiplier);
 
 			if (g.lastSpecialHit && settingsStore.isAnimationEnabled(g.lastSpecialHit)) {
 				animations.trigger(g.lastSpecialHit);
 			}
 			pushLiveState();
+			// Fire-and-forget durable persist so a different device can resume mid-leg
+			if (dt && !isCricket) persistThrowToServer(dt, g.leg_number);
 		} catch (err) {
 			console.error('Error registering throw:', err);
 		}
@@ -483,8 +599,9 @@
 	function handleUndo() {
 		const g = activeGame;
 		if (!g) return;
-		g.undoLastThrow();
+		const removed = g.undoLastThrow();
 		pushLiveState();
+		if (removed?.id && !isCricket) deleteThrowOnServer(removed.id);
 	}
 
 	// Forfeit state
@@ -624,6 +741,10 @@
 		try {
 			const formData = new FormData();
 			formData.set('winner_side', winnerSide);
+			// Optimistic-concurrency: tell the server what we believe legs are
+			// before this completion. Mismatch → 409.
+			formData.set('expected_home_legs_won', String(homeLegsWon));
+			formData.set('expected_away_legs_won', String(awayLegsWon));
 
 			// Serialize throws for persistence (map game_id → match_id)
 			const throwsData = g.throws.map((t: DartThrow) => ({
@@ -638,6 +759,30 @@
 				body: formData,
 				headers: { 'x-sveltekit-action': 'true' }
 			});
+
+			if (response.status === 409) {
+				const raw = await response.text();
+				let serverHome = homeLegsWon;
+				let serverAway = awayLegsWon;
+				try {
+					const parsed = JSON.parse(raw);
+					if (typeof parsed?.data === 'string') {
+						const inner = JSON.parse(parsed.data);
+						const data0 = Array.isArray(inner) ? inner[0] : inner;
+						if (data0?.server_home_legs_won != null) serverHome = data0.server_home_legs_won;
+						if (data0?.server_away_legs_won != null) serverAway = data0.server_away_legs_won;
+					}
+				} catch {
+					/* keep defaults */
+				}
+				homeLegsWon = serverHome;
+				awayLegsWon = serverAway;
+				alert(
+					`Konflikt: Server hat bereits ${serverHome}:${serverAway} gespeichert ` +
+						`(vermutlich ein zweites Geraet). Lokaler Stand wurde angeglichen — bitte das Leg neu spielen oder die Seite neu laden.`
+				);
+				return;
+			}
 
 			if (!response.ok) {
 				console.error('Failed to save leg result:', response.status);

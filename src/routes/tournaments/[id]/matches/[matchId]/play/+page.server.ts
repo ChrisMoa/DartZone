@@ -144,12 +144,39 @@ export const actions: Actions = {
 		const winnerSide = formData.get('winner_side') as 'home' | 'away';
 		if (!winnerSide) return fail(400, { error: 'Winner side required' });
 
-		// Persist dart throws if provided
+		const match = await matchRepo.getById(params.matchId);
+		if (!match) return fail(404, { error: 'Match not found' });
+
+		// Optimistic concurrency: client sends what it believes the leg counts
+		// were before this completion. If another organizer device beat us to it,
+		// the counts will diverge and we reject so the loser can re-sync.
+		const expectedHome = formData.get('expected_home_legs_won');
+		const expectedAway = formData.get('expected_away_legs_won');
+		if (expectedHome !== null && expectedAway !== null) {
+			const eh = Number(expectedHome);
+			const ea = Number(expectedAway);
+			if (Number.isFinite(eh) && Number.isFinite(ea)) {
+				if (eh !== match.home_legs_won || ea !== match.away_legs_won) {
+					return fail(409, {
+						error: `Legs sind nicht synchron (Server: ${match.home_legs_won}:${match.away_legs_won}, Du hast: ${eh}:${ea}). Spielt evtl. ein anderes Geraet schon mit?`,
+						server_home_legs_won: match.home_legs_won,
+						server_away_legs_won: match.away_legs_won
+					});
+				}
+			}
+		}
+
+		// Persist dart throws: replace any per-throw rows for this leg with the
+		// authoritative client array, so undos done client-side are reflected.
 		const throwsJson = formData.get('throws') as string | null;
 		if (throwsJson) {
 			try {
 				const throws = JSON.parse(throwsJson);
 				if (Array.isArray(throws) && throws.length > 0) {
+					const legNum = throws[0]?.leg_number;
+					if (typeof legNum === 'number') {
+						await throwRepo.deleteByMatchAndLeg(params.matchId, legNum);
+					}
 					await throwRepo.saveBatch(throws);
 				}
 			} catch {
@@ -157,9 +184,6 @@ export const actions: Actions = {
 				console.error('Failed to parse/save throws data');
 			}
 		}
-
-		const match = await matchRepo.getById(params.matchId);
-		if (!match) return fail(404, { error: 'Match not found' });
 
 		const update: { home_legs_won?: number; away_legs_won?: number; status?: 'in_progress' | 'completed'; completed_at?: string } = {
 			status: 'in_progress'
