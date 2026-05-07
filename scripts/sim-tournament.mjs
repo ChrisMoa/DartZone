@@ -9,7 +9,7 @@
 // Env knobs (override with `KEY=value node scripts/sim-tournament.mjs`):
 //   SIM_HOST            target host (default: http://localhost:3000)
 //   SIM_PARALLELISM     concurrent matches per round chunk (default: 4)
-//   SIM_ROUND_PAUSE     seconds to pause before each non-first round (default: 60)
+//   SIM_ROUND_PAUSE     seconds to pause before each non-first round (default: 10)
 //   SIM_LEG_DELAY       seconds between leg completions per match (default: 6)
 //   SIM_TURN_DELAY      seconds between live-state pushes during a leg (default: 2)
 //   SIM_TURNS_PER_LEG   simulated turns per leg before completion (default: 8)
@@ -20,7 +20,7 @@ import process from 'node:process';
 
 const HOST = (process.env.SIM_HOST ?? 'http://localhost:3000').replace(/\/$/, '');
 const PARALLELISM = Number(process.env.SIM_PARALLELISM ?? 4);
-const ROUND_PAUSE_S = Number(process.env.SIM_ROUND_PAUSE ?? 60);
+const ROUND_PAUSE_S = Number(process.env.SIM_ROUND_PAUSE ?? 10);
 const LEG_DELAY_S = Number(process.env.SIM_LEG_DELAY ?? 6);
 const TURN_DELAY_S = Number(process.env.SIM_TURN_DELAY ?? 2);
 const TURNS_PER_LEG = Number(process.env.SIM_TURNS_PER_LEG ?? 8);
