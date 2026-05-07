@@ -1,7 +1,7 @@
 import type { PageServerLoad, Actions } from './$types.js';
 import { error, fail } from '@sveltejs/kit';
 import { matchRepo, playerRepo, tournamentRepo, standingsService, throwRepo } from '$lib/server/db.js';
-import { getLegsToWin, getSetsPerMatch } from '$lib/utils/match-legs.js';
+import { getLegsToWin, getSetsPerMatch, isMatchOver } from '$lib/utils/match-legs.js';
 
 const ROUND_SEQUENCE = ['Runde 1', 'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Finale'];
 
@@ -215,11 +215,15 @@ export const actions: Actions = {
 		const newHomeLegs = update.home_legs_won ?? match.home_legs_won;
 		const newAwayLegs = update.away_legs_won ?? match.away_legs_won;
 
-		// In "play all legs" mode the match ends only when all legs have been
-		// played; otherwise it ends as soon as one side reaches legsToWin.
-		const finishedByMajority = newHomeLegs >= legsToWin || newAwayLegs >= legsToWin;
-		const finishedByCount = newHomeLegs + newAwayLegs >= setsPerMatch;
-		if ((playAllLegs && finishedByCount) || (!playAllLegs && finishedByMajority)) {
+		if (
+			isMatchOver({
+				homeLegs: newHomeLegs,
+				awayLegs: newAwayLegs,
+				legsToWin,
+				setsPerMatch,
+				playAllLegs
+			})
+		) {
 			update.status = 'completed';
 			update.completed_at = new Date().toISOString();
 		}
