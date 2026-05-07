@@ -115,4 +115,13 @@ CREATE TABLE IF NOT EXISTS spectator_configs (
 	match_ids TEXT NOT NULL DEFAULT '[]',
 	updated_at INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS tournament_backups (
+	id TEXT PRIMARY KEY,
+	tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+	label TEXT,
+	created_at TEXT NOT NULL,
+	payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_tournament_backups_tid ON tournament_backups(tournament_id, created_at DESC);
 `;

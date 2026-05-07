@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { invalidateAll } from '$app/navigation';
 	import LeagueTable from '$lib/components/league/LeagueTable.svelte';
 	import KnockoutBracket from '$lib/components/league/KnockoutBracket.svelte';
 	import type { TournamentStatus, Tournament, Match, Standing, DrinkingGame } from '$lib/types/league.js';
@@ -10,6 +11,121 @@
 	let standings = $state<Standing[]>(data.standings);
 	let matches = $state<Match[]>(data.matches);
 	let drinkingGame = $state<DrinkingGame | null>(data.drinkingGame);
+
+	// --- Backups ---
+	interface BackupSummary {
+		id: string;
+		tournament_id: string;
+		label: string | null;
+		created_at: string;
+		size_bytes: number;
+	}
+	let backups = $state<BackupSummary[]>([]);
+	let backupLabel = $state('');
+	let backupBusy = $state(false);
+	let backupError = $state<string | null>(null);
+	let restoringBackupId = $state<string | null>(null);
+	let backupsOpen = $state(false);
+
+	async function loadBackups() {
+		try {
+			const res = await fetch(`/api/tournaments/${data.tournament.id}/backups`);
+			if (!res.ok) return;
+			const body = (await res.json()) as { backups: BackupSummary[] };
+			backups = body.backups;
+		} catch {
+			/* ignore */
+		}
+	}
+
+	async function createBackup() {
+		if (backupBusy) return;
+		backupBusy = true;
+		backupError = null;
+		try {
+			const res = await fetch(`/api/tournaments/${data.tournament.id}/backups`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ label: backupLabel.trim() || null })
+			});
+			if (!res.ok) {
+				backupError = `Backup fehlgeschlagen (${res.status})`;
+				return;
+			}
+			backupLabel = '';
+			await loadBackups();
+		} catch (err) {
+			backupError = err instanceof Error ? err.message : String(err);
+		} finally {
+			backupBusy = false;
+		}
+	}
+
+	async function deleteBackup(id: string) {
+		if (!confirm('Backup wirklich loeschen?')) return;
+		try {
+			await fetch(`/api/tournaments/${data.tournament.id}/backups/${id}`, {
+				method: 'DELETE'
+			});
+			await loadBackups();
+		} catch (err) {
+			backupError = err instanceof Error ? err.message : String(err);
+		}
+	}
+
+	async function restoreBackup(b: BackupSummary) {
+		const stamp = new Date(b.created_at).toLocaleString('de-DE');
+		const labelStr = b.label ? `'${b.label}' ` : '';
+		if (
+			!confirm(
+				`Turnier auf Backup ${labelStr}vom ${stamp} zuruecksetzen?\n\n` +
+					'Alle aktuellen Matches, Wuerfe und Trinkwertungs-Eintraege werden ' +
+					'ueberschrieben. Ein Sicherheits-Backup des aktuellen Stands wird ' +
+					'automatisch davor angelegt.'
+			)
+		) {
+			return;
+		}
+		restoringBackupId = b.id;
+		backupError = null;
+		try {
+			const res = await fetch(
+				`/api/tournaments/${data.tournament.id}/backups/${b.id}/restore`,
+				{ method: 'POST' }
+			);
+			if (!res.ok) {
+				const t = await res.text().catch(() => '');
+				backupError = `Wiederherstellung fehlgeschlagen (${res.status}): ${t.slice(0, 200)}`;
+				return;
+			}
+			await loadBackups();
+			await invalidateAll();
+		} catch (err) {
+			backupError = err instanceof Error ? err.message : String(err);
+		} finally {
+			restoringBackupId = null;
+		}
+	}
+
+	function formatSize(n: number): string {
+		if (n < 1024) return `${n} B`;
+		if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+		return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+	}
+
+	function formatStamp(iso: string): string {
+		try {
+			return new Date(iso).toLocaleString('de-DE', {
+				day: '2-digit',
+				month: '2-digit',
+				year: 'numeric',
+				hour: '2-digit',
+				minute: '2-digit'
+			});
+		} catch {
+			return iso;
+		}
+	}
 
 	$effect(() => {
 		tournament = data.tournament;
@@ -45,6 +161,7 @@
 	}
 
 	onMount(() => {
+		loadBackups();
 		const interval = setInterval(fetchLiveData, 2000);
 		return () => clearInterval(interval);
 	});
@@ -181,6 +298,115 @@
 			>
 				Anzeigen
 			</a>
+		</div>
+	</div>
+
+	<!-- Backups -->
+	<div class="card bg-base-100 shadow-sm" data-testid="backups-card">
+		<div class="card-body p-4">
+			<button
+				class="flex items-center justify-between w-full text-left"
+				onclick={() => (backupsOpen = !backupsOpen)}
+				data-testid="backups-toggle"
+			>
+				<div class="flex items-center gap-3">
+					<span class="text-2xl">💾</span>
+					<div>
+						<h2 class="font-semibold">Backups</h2>
+						<span class="text-sm text-base-content/60">
+							{backups.length === 0
+								? 'Noch keine Backups'
+								: `${backups.length} Backup${backups.length === 1 ? '' : 's'} verfuegbar`}
+						</span>
+					</div>
+				</div>
+				<span class="text-base-content/50">{backupsOpen ? '▲' : '▼'}</span>
+			</button>
+
+			{#if backupsOpen}
+				<div class="mt-4 flex flex-col gap-3" data-testid="backups-panel">
+					<!-- Create backup -->
+					<div class="flex gap-2 flex-wrap items-end">
+						<div class="form-control flex-1 min-w-[12rem]">
+							<label class="label py-1 text-xs" for="backup-label">Bezeichnung (optional)</label>
+							<input
+								id="backup-label"
+								type="text"
+								class="input input-bordered input-sm w-full"
+								placeholder="z.B. nach Achtelfinale"
+								bind:value={backupLabel}
+								disabled={backupBusy}
+								data-testid="backup-label-input"
+							/>
+						</div>
+						<button
+							class="btn btn-primary btn-sm"
+							onclick={createBackup}
+							disabled={backupBusy}
+							data-testid="backup-create-btn"
+						>
+							{#if backupBusy}
+								<span class="loading loading-spinner loading-xs"></span>
+							{/if}
+							Backup erstellen
+						</button>
+					</div>
+
+					{#if backupError}
+						<div class="alert alert-error text-sm" data-testid="backup-error">
+							{backupError}
+						</div>
+					{/if}
+
+					<!-- Backup list -->
+					{#if backups.length === 0}
+						<p class="text-sm text-base-content/60">
+							Noch keine Backups. Ein Backup speichert den kompletten Stand
+							(Spiele, Wuerfe, Trinkwertung, Konfiguration) und kann jederzeit
+							wiederhergestellt werden.
+						</p>
+					{:else}
+						<div class="flex flex-col gap-1 max-h-72 overflow-y-auto" data-testid="backup-list">
+							{#each backups as b (b.id)}
+								<div
+									class="flex items-center gap-2 p-2 rounded border border-base-300 hover:bg-base-200/50 text-sm"
+									data-testid="backup-row"
+									data-backup-id={b.id}
+								>
+									<div class="flex-1 min-w-0">
+										<div class="font-medium truncate">
+											{b.label ?? '(ohne Bezeichnung)'}
+										</div>
+										<div class="text-xs text-base-content/60">
+											{formatStamp(b.created_at)} · {formatSize(b.size_bytes)}
+										</div>
+									</div>
+									<button
+										class="btn btn-xs btn-outline btn-primary"
+										onclick={() => restoreBackup(b)}
+										disabled={restoringBackupId !== null}
+										data-testid="backup-restore-btn"
+									>
+										{#if restoringBackupId === b.id}
+											<span class="loading loading-spinner loading-xs"></span>
+										{/if}
+										Wiederherstellen
+									</button>
+									<button
+										class="btn btn-xs btn-ghost text-error"
+										onclick={() => deleteBackup(b.id)}
+										title="Backup loeschen"
+										aria-label="Backup loeschen"
+										data-testid="backup-delete-btn"
+									>
+										✕
+									</button>
+								</div>
+							{/each}
+						</div>
+					{/if}
+				</div>
+			{/if}
 		</div>
 	</div>
 

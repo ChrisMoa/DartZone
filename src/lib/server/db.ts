@@ -11,6 +11,7 @@ import {
 } from './sqlite-repository.js';
 import { SqliteTournamentStatsService } from './tournament-stats.js';
 import { SqliteSpectatorConfigRepository } from './spectator-config-repository.js';
+import { SqliteTournamentBackupRepository } from './tournament-backup-repository.js';
 import { seedClubs, seedPlayers, seedTournaments, seedTournamentClubs, seedMatches } from './seed.js';
 
 const db = getDatabase();
@@ -25,6 +26,8 @@ export const throwRepo = new SqliteThrowRepository(db);
 export const drinkingGameRepo = new SqliteDrinkingGameRepository(db);
 export const tournamentStatsService = new SqliteTournamentStatsService(db);
 export const spectatorConfigRepo = new SqliteSpectatorConfigRepository(db);
+export const tournamentBackupRepo = new SqliteTournamentBackupRepository(db);
+export { db as rawDb };
 
 // Auto-seed on first run (empty database)
 const clubCount = db.prepare('SELECT COUNT(*) as count FROM clubs').get() as { count: number };
