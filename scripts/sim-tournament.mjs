@@ -3,8 +3,9 @@
 // round so the spectator beamer views can be rehearsed end-to-end.
 //
 // Usage:
-//   node scripts/sim-tournament.mjs                # auto-pick latest knockout
+//   node scripts/sim-tournament.mjs                # uses canonical template
 //   node scripts/sim-tournament.mjs <tournament-id>
+//   SIM_SOURCE_ID=<id> node scripts/sim-tournament.mjs
 //
 // Env knobs (override with `KEY=value node scripts/sim-tournament.mjs`):
 //   SIM_HOST            target host (default: http://localhost:3000)
@@ -25,6 +26,11 @@ const LEG_DELAY_S = Number(process.env.SIM_LEG_DELAY ?? 6);
 const TURN_DELAY_S = Number(process.env.SIM_TURN_DELAY ?? 2);
 const TURNS_PER_LEG = Number(process.env.SIM_TURNS_PER_LEG ?? 8);
 const FRESH = process.env.SIM_FRESH === '1' || process.env.SIM_FRESH === 'true';
+
+// Canonical test template: when no tournament id is given on argv, the sim
+// auto-clones from this one. Override via argv[2] or SIM_SOURCE_ID.
+const DEFAULT_TEMPLATE_ID =
+	process.env.SIM_SOURCE_ID ?? 'ee49707e-9d72-4a7f-ae0e-a1e70caeb94d';
 
 const ROUND_ORDER = [
 	'Runde 1',
@@ -289,7 +295,8 @@ async function chunkParallel(items, limit, fn) {
 }
 
 async function main() {
-	const overrideId = process.argv[2];
+	// Resolution order: argv[2] > SIM_SOURCE_ID > canonical template
+	const overrideId = process.argv[2] ?? DEFAULT_TEMPLATE_ID;
 
 	let tournament;
 	if (overrideId) {
