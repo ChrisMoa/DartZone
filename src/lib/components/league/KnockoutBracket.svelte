@@ -14,10 +14,11 @@
 		'Achtelfinale': 1,
 		'Viertelfinale': 2,
 		'Halbfinale': 3,
-		'Finale': 4
+		'Spiel um Platz 3': 4,
+		'Finale': 5
 	};
 
-	const ROUND_SEQUENCE = ['Runde 1', 'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Finale'];
+	const ROUND_SEQUENCE = ['Runde 1', 'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Spiel um Platz 3', 'Finale'];
 
 	interface BracketSlot {
 		match: Match | null;

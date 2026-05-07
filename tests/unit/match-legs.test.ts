@@ -25,6 +25,7 @@ function makeTournament(overrides: Partial<Tournament> = {}): Tournament {
 		track_players: false,
 		round_sets_per_match: null,
 		play_all_legs: false,
+		third_place_match: false,
 		...overrides
 	};
 }

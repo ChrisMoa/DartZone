@@ -26,7 +26,14 @@ const TURN_DELAY_S = Number(process.env.SIM_TURN_DELAY ?? 2);
 const TURNS_PER_LEG = Number(process.env.SIM_TURNS_PER_LEG ?? 8);
 const FRESH = process.env.SIM_FRESH === '1' || process.env.SIM_FRESH === 'true';
 
-const ROUND_ORDER = ['Runde 1', 'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Finale'];
+const ROUND_ORDER = [
+	'Runde 1',
+	'Achtelfinale',
+	'Viertelfinale',
+	'Halbfinale',
+	'Spiel um Platz 3',
+	'Finale'
+];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...args) => console.log(`[${new Date().toLocaleTimeString('de-DE')}]`, ...args);

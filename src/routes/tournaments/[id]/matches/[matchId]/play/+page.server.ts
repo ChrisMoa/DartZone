@@ -4,6 +4,7 @@ import { matchRepo, playerRepo, tournamentRepo, standingsService, throwRepo } fr
 import { getLegsToWin, getSetsPerMatch, isMatchOver } from '$lib/utils/match-legs.js';
 
 const ROUND_SEQUENCE = ['Runde 1', 'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Finale'];
+const THIRD_PLACE_ROUND = 'Spiel um Platz 3';
 
 function getNextRoundName(currentRound: string): string | null {
 	const idx = ROUND_SEQUENCE.indexOf(currentRound);
@@ -32,8 +33,9 @@ async function advanceKnockoutRound(tournamentId: string, completedMatchRound: s
 	const tournament = await tournamentRepo.getById(tournamentId);
 	if (!tournament || tournament.format !== 'knockout') return;
 
-	// Already at the finale — nothing to advance
+	// Terminal rounds — nothing to advance from
 	if (completedMatchRound === 'Finale') return;
+	if (completedMatchRound === THIRD_PLACE_ROUND) return;
 
 	const allMatches = await matchRepo.getByTournamentId(tournamentId);
 	const roundMatches = allMatches.filter((m) => m.round === completedMatchRound);
@@ -46,33 +48,59 @@ async function advanceKnockoutRound(tournamentId: string, completedMatchRound: s
 	if (!nextRoundName) return;
 
 	const existingNextRound = allMatches.filter((m) => m.round === nextRoundName);
-	if (existingNextRound.length > 0) return;
 
-	// Collect winners in order
-	const winners = roundMatches.map((m) => {
-		return m.home_legs_won > m.away_legs_won ? m.home_club : m.away_club;
-	});
+	// Collect winners and losers in order
+	const winners = roundMatches.map((m) =>
+		m.home_legs_won > m.away_legs_won ? m.home_club : m.away_club
+	);
+	const losers = roundMatches.map((m) =>
+		m.home_legs_won > m.away_legs_won ? m.away_club : m.home_club
+	);
 
 	if (winners.length < 2) return;
 
 	// Determine correct round name based on remaining teams
-	const actualRoundName = winners.length <= 2
-		? 'Finale'
-		: winners.length <= 4
-			? 'Halbfinale'
-			: winners.length <= 8
-				? 'Viertelfinale'
-				: winners.length <= 16
-					? 'Achtelfinale'
-					: 'Runde 1';
+	const actualRoundName =
+		winners.length <= 2
+			? 'Finale'
+			: winners.length <= 4
+				? 'Halbfinale'
+				: winners.length <= 8
+					? 'Viertelfinale'
+					: winners.length <= 16
+						? 'Achtelfinale'
+						: 'Runde 1';
 
-	// Pair consecutive winners
-	for (let i = 0; i < winners.length - 1; i += 2) {
+	// Pair consecutive winners — but only if not already created
+	if (existingNextRound.length === 0) {
+		for (let i = 0; i < winners.length - 1; i += 2) {
+			await matchRepo.create({
+				tournament_id: tournamentId,
+				home_club: winners[i],
+				away_club: winners[i + 1],
+				round: actualRoundName,
+				scheduled_at: null,
+				status: 'scheduled',
+				home_legs_won: 0,
+				away_legs_won: 0,
+				completed_at: null
+			});
+		}
+	}
+
+	// 3rd-place match: created alongside the Finale when Halbfinale completes
+	// (i.e. when there are exactly 2 winners advancing).
+	if (
+		tournament.third_place_match &&
+		actualRoundName === 'Finale' &&
+		losers.length === 2 &&
+		!allMatches.some((m) => m.round === THIRD_PLACE_ROUND)
+	) {
 		await matchRepo.create({
 			tournament_id: tournamentId,
-			home_club: winners[i],
-			away_club: winners[i + 1],
-			round: actualRoundName,
+			home_club: losers[0],
+			away_club: losers[1],
+			round: THIRD_PLACE_ROUND,
 			scheduled_at: null,
 			status: 'scheduled',
 			home_legs_won: 0,

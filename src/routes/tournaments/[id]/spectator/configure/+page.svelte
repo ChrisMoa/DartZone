@@ -24,7 +24,7 @@
 		{ id: '3x3', label: '9 (3×3)', cols: 3, rows: 3 }
 	];
 
-	const ROUND_ORDER = ['Runde 1', 'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Finale'];
+	const ROUND_ORDER = ['Runde 1', 'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Spiel um Platz 3', 'Finale'];
 
 	const storageKey = `spectator-${data.tournament.id}`;
 

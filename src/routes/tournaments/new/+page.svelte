@@ -66,6 +66,24 @@
 		</div>
 
 		{#if format === 'knockout'}
+			<!-- 3rd place match -->
+			<div class="form-control">
+				<label class="label cursor-pointer justify-start gap-3">
+					<input
+						type="checkbox"
+						name="third_place_match"
+						class="checkbox checkbox-primary"
+						checked
+						data-testid="third-place-checkbox"
+					/>
+					<span>Spiel um Platz 3</span>
+				</label>
+				<span class="label text-sm text-base-content/60 -mt-2 ml-10">
+					Die beiden Halbfinal-Verlierer spielen vor dem Finale gegeneinander
+					um den 3. Platz.
+				</span>
+			</div>
+
 			<div class="card bg-base-200 border border-base-300">
 				<div class="card-body p-4">
 					<h3 class="font-semibold text-sm mb-1">Best-of-N pro Runde</h3>

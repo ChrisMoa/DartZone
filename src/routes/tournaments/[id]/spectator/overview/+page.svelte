@@ -16,7 +16,7 @@
 	const scheduled = $derived(matches.filter((m) => m.status === 'scheduled'));
 	const completed = $derived(matches.filter((m) => m.status === 'completed'));
 
-	const ROUND_ORDER = ['Runde 1', 'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Finale'];
+	const ROUND_ORDER = ['Runde 1', 'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Spiel um Platz 3', 'Finale'];
 
 	// Distinct round labels in canonical order; matches without a round get bucketed as '_other'.
 	const rounds = $derived.by(() => {

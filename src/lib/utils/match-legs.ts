@@ -58,6 +58,7 @@ export const KNOCKOUT_ROUND_ORDER = [
 	'Achtelfinale',
 	'Viertelfinale',
 	'Halbfinale',
+	'Spiel um Platz 3',
 	'Finale'
 ] as const;
 

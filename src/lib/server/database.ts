@@ -41,7 +41,8 @@ function runMigrations(database: Database.Database): void {
 		['status', 'ALTER TABLE tournaments ADD COLUMN status TEXT NOT NULL DEFAULT \'planned\''],
 		['track_players', 'ALTER TABLE tournaments ADD COLUMN track_players INTEGER NOT NULL DEFAULT 0'],
 		['round_sets_per_match', 'ALTER TABLE tournaments ADD COLUMN round_sets_per_match TEXT'],
-		['play_all_legs', 'ALTER TABLE tournaments ADD COLUMN play_all_legs INTEGER NOT NULL DEFAULT 0']
+		['play_all_legs', 'ALTER TABLE tournaments ADD COLUMN play_all_legs INTEGER NOT NULL DEFAULT 0'],
+		['third_place_match', 'ALTER TABLE tournaments ADD COLUMN third_place_match INTEGER NOT NULL DEFAULT 0']
 	];
 
 	for (const [col, sql] of migrations) {

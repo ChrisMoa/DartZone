@@ -25,6 +25,9 @@ export interface Tournament {
 	 *  already has more wins than can be caught up. The winner is the side with
 	 *  more wins after the final leg. */
 	play_all_legs: boolean;
+	/** Knockout-only: when true, a 'Spiel um Platz 3' match is auto-created
+	 *  alongside the Finale, between the two Halbfinale losers. */
+	third_place_match: boolean;
 }
 
 export interface Match {

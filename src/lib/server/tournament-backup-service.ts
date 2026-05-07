@@ -36,7 +36,8 @@ const TOURNAMENT_NON_BLOB_COLUMNS = [
 	'organizer_note',
 	'track_players',
 	'round_sets_per_match',
-	'play_all_legs'
+	'play_all_legs',
+	'third_place_match'
 ] as const;
 
 /**
@@ -159,7 +160,8 @@ export function restoreTournamentSnapshot(
 					organizer_note = @organizer_note,
 					track_players = @track_players,
 					round_sets_per_match = @round_sets_per_match,
-					play_all_legs = @play_all_legs
+					play_all_legs = @play_all_legs,
+					third_place_match = @third_place_match
 				 WHERE id = @id`
 			)
 			.run({
@@ -178,7 +180,8 @@ export function restoreTournamentSnapshot(
 				organizer_note: t.organizer_note,
 				track_players: t.track_players,
 				round_sets_per_match: t.round_sets_per_match,
-				play_all_legs: t.play_all_legs
+				play_all_legs: t.play_all_legs,
+				third_place_match: t.third_place_match
 			});
 
 		// Restore organizer logo blob (separate column for binary safety).

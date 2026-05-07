@@ -4,7 +4,7 @@ import { randomUUID } from 'crypto';
 import { tournamentRepo } from '$lib/server/db.js';
 import { getDatabase } from '$lib/server/database.js';
 
-const ROUND_ORDER = ['Runde 1', 'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Finale'];
+const ROUND_ORDER = ['Runde 1', 'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Spiel um Platz 3', 'Finale'];
 
 interface MatchRow {
 	id: string;
@@ -47,10 +47,10 @@ export const POST: RequestHandler = async ({ params, request }) => {
 		db.prepare(
 			`INSERT INTO tournaments (id, name, game_mode, format, legs_per_set, sets_per_match,
 				start_date, end_date, status, organizer_name, organizer_logo, organizer_logo_mime,
-				organizer_contact, organizer_note, track_players, round_sets_per_match, play_all_legs)
+				organizer_contact, organizer_note, track_players, round_sets_per_match, play_all_legs, third_place_match)
 			 SELECT ?, ?, game_mode, format, legs_per_set, sets_per_match,
 				start_date, end_date, 'running', organizer_name, organizer_logo, organizer_logo_mime,
-				organizer_contact, organizer_note, track_players, round_sets_per_match, play_all_legs
+				organizer_contact, organizer_note, track_players, round_sets_per_match, play_all_legs, third_place_match
 			 FROM tournaments WHERE id = ?`
 		).run(newId, newName, params.id);
 
