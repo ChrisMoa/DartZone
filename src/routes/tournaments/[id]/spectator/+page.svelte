@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import SpectatorTile from '$lib/components/scoring/SpectatorTile.svelte';
+	import { getLegsToWin } from '$lib/utils/match-legs.js';
 
 	let { data } = $props();
-
-	const legsToWin = $derived(Math.ceil(data.tournament.sets_per_match / 2));
 
 	type Layout = '1x1' | '2x1' | '2x2' | '3x2' | '4x2' | '3x3';
 
@@ -210,7 +209,7 @@
 				{@const m = data.matches.find((x: typeof data.matches[number]) => x.id === mid)}
 				<SpectatorTile
 					matchId={mid}
-					{legsToWin}
+					legsToWin={getLegsToWin(data.tournament, m?.round ?? null)}
 					homeRoster={m ? data.rosters[m.home_club.id] ?? [] : []}
 					awayRoster={m ? data.rosters[m.away_club.id] ?? [] : []}
 				/>

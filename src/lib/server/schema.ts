@@ -38,7 +38,8 @@ CREATE TABLE IF NOT EXISTS tournaments (
 	organizer_logo_mime TEXT,
 	organizer_contact TEXT,
 	organizer_note TEXT,
-	track_players INTEGER NOT NULL DEFAULT 0
+	track_players INTEGER NOT NULL DEFAULT 0,
+	round_sets_per_match TEXT
 );
 
 CREATE TABLE IF NOT EXISTS tournament_clubs (

@@ -3,13 +3,14 @@
 	import ClubCrest from '$lib/components/clubs/ClubCrest.svelte';
 	import type { Match } from '$lib/types/league.js';
 	import type { LiveMatchState } from '$lib/types/live-match.js';
+	import { getLegsToWin } from '$lib/utils/match-legs.js';
 
 	let { data } = $props();
 
 	let match = $state<Match>(data.match);
 	let live = $state<LiveMatchState | null>(null);
 
-	const legsToWin = $derived(Math.ceil(data.tournament.sets_per_match / 2));
+	const legsToWin = $derived(getLegsToWin(data.tournament, match.round));
 
 	const isMatchPoint = $derived(
 		(legsToWin - match.home_legs_won === 1) || (legsToWin - match.away_legs_won === 1)

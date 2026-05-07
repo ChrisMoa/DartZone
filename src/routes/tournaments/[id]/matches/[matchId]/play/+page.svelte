@@ -18,6 +18,7 @@
 	import { getContext } from 'svelte';
 	import { createGameState, type GameStore, type GameSnapshot } from '$lib/stores/game.svelte.js';
 	import { rebuildSnapshotFromThrows } from '$lib/utils/game-rebuild.js';
+	import { getSetsPerMatch, getLegsToWin } from '$lib/utils/match-legs.js';
 	import { createCricketGameState, type CricketGameStore } from '$lib/stores/cricket-game.svelte.js';
 	import { createAnimationStore } from '$lib/stores/animation.svelte.js';
 	import type { SettingsStore } from '$lib/stores/settings.svelte.js';
@@ -142,9 +143,9 @@
 		};
 	}
 
-	// Best-of / match progress derived values
-	const legsToWin = $derived(Math.ceil(data.tournament.sets_per_match / 2));
-	const totalLegs = $derived(data.tournament.sets_per_match);
+	// Best-of / match progress derived values (per-round override aware)
+	const legsToWin = $derived(getLegsToWin(data.tournament, data.match.round));
+	const totalLegs = $derived(getSetsPerMatch(data.tournament, data.match.round));
 
 	const bestOfText = $derived(`Best of ${totalLegs} Legs`);
 

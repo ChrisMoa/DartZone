@@ -8,6 +8,7 @@
 	import AnimationOverlay from '$lib/components/animations/AnimationOverlay.svelte';
 	import type { LegRecord } from '$lib/components/scoring/LegHistory.svelte';
 	import { getContext, onMount } from 'svelte';
+	import { getLegsToWin } from '$lib/utils/match-legs.js';
 	import { createGameState, type GameStore } from '$lib/stores/game.svelte.js';
 	import { createCricketGameState, type CricketGameStore } from '$lib/stores/cricket-game.svelte.js';
 	import { createAnimationStore } from '$lib/stores/animation.svelte.js';
@@ -20,7 +21,6 @@
 	let { data } = $props();
 
 	const isCricket = $derived(data.tournament.game_mode === 'cricket');
-	const legsToWin = $derived(Math.ceil(data.tournament.sets_per_match / 2));
 	const startingScore = $derived(
 		data.tournament.game_mode === '301' ? 301 : data.tournament.game_mode === 'cricket' ? 0 : 501
 	);
@@ -325,7 +325,8 @@
 				slot.awayLegsWon++;
 			}
 
-			if (slot.homeLegsWon >= legsToWin || slot.awayLegsWon >= legsToWin) {
+			const slotLegsToWin = getLegsToWin(data.tournament, mwp.match.round);
+			if (slot.homeLegsWon >= slotLegsToWin || slot.awayLegsWon >= slotLegsToWin) {
 				slot.matchCompleted = true;
 				return;
 			}

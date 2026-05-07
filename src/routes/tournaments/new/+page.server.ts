@@ -6,10 +6,30 @@ import { tournamentRepo, drinkingGameRepo } from '$lib/server/db.js';
 export const actions: Actions = {
 	default: async ({ request }) => {
 		const formData = await request.formData();
+		const format = formData.get('format') as string;
+
+		// Per-round legs override (knockout-only) — read sets_<roundkey> fields
+		const KNOCKOUT_ROUNDS = ['Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Finale'];
+		const ROUND_KEYS: Record<string, string> = {
+			Achtelfinale: 'sets_achtel',
+			Viertelfinale: 'sets_viertel',
+			Halbfinale: 'sets_halb',
+			Finale: 'sets_final'
+		};
+		let round_sets_per_match: Record<string, number> | null = null;
+		if (format === 'knockout') {
+			const out: Record<string, number> = {};
+			for (const r of KNOCKOUT_ROUNDS) {
+				const v = Number(formData.get(ROUND_KEYS[r]));
+				if (Number.isFinite(v) && v >= 1 && v <= 13) out[r] = v;
+			}
+			if (Object.keys(out).length > 0) round_sets_per_match = out;
+		}
+
 		const raw = {
 			name: formData.get('name') as string,
 			game_mode: formData.get('game_mode') as string,
-			format: formData.get('format') as string,
+			format,
 			legs_per_set: Number(formData.get('legs_per_set')),
 			sets_per_match: Number(formData.get('sets_per_match')),
 			start_date: (formData.get('start_date') as string) || null,
@@ -18,7 +38,8 @@ export const actions: Actions = {
 			organizer_name: (formData.get('organizer_name') as string) || null,
 			organizer_contact: (formData.get('organizer_contact') as string) || null,
 			organizer_note: (formData.get('organizer_note') as string) || null,
-			track_players: formData.get('track_players') != null
+			track_players: formData.get('track_players') != null,
+			round_sets_per_match
 		};
 
 		const result = tournamentSchema.safeParse(raw);
@@ -36,7 +57,8 @@ export const actions: Actions = {
 			organizer_name: raw.organizer_name,
 			organizer_contact: raw.organizer_contact,
 			organizer_note: raw.organizer_note,
-			track_players: raw.track_players
+			track_players: raw.track_players,
+			round_sets_per_match
 		});
 
 		// Handle logo upload

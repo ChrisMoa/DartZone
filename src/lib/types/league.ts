@@ -17,6 +17,10 @@ export interface Tournament {
 	organizer_contact: string | null;
 	organizer_note: string | null;
 	track_players: boolean;
+	/** Knockout-only override: per-round best-of-N (sets_per_match) values.
+	 *  e.g. {"Achtelfinale": 3, "Viertelfinale": 3, "Halbfinale": 5, "Finale": 5}
+	 *  Falls back to the global sets_per_match if a round isn't listed. */
+	round_sets_per_match: Record<string, number> | null;
 }
 
 export interface Match {

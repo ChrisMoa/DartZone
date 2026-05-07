@@ -56,7 +56,12 @@ export const tournamentSchema = z.object({
 	start_date: z.string().nullable().optional().default(null),
 	end_date: z.string().nullable().optional().default(null),
 	status: z.enum(['planned', 'running', 'finished', 'aborted']).default('planned'),
-	track_players: z.boolean().default(false)
+	track_players: z.boolean().default(false),
+	round_sets_per_match: z
+		.record(z.string(), z.number().int().min(1).max(13))
+		.nullable()
+		.optional()
+		.default(null)
 });
 
 export type ClubFormData = z.infer<typeof clubSchema>;

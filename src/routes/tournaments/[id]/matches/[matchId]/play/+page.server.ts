@@ -1,6 +1,7 @@
 import type { PageServerLoad, Actions } from './$types.js';
 import { error, fail } from '@sveltejs/kit';
 import { matchRepo, playerRepo, tournamentRepo, standingsService, throwRepo } from '$lib/server/db.js';
+import { getLegsToWin } from '$lib/utils/match-legs.js';
 
 const ROUND_SEQUENCE = ['Runde 1', 'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Finale'];
 
@@ -196,7 +197,7 @@ export const actions: Actions = {
 		}
 
 		const tournament = await tournamentRepo.getById(params.id);
-		const legsToWin = tournament ? Math.ceil(tournament.sets_per_match / 2) : 3;
+		const legsToWin = tournament ? getLegsToWin(tournament, match.round) : 3;
 
 		const newHomeLegs = update.home_legs_won ?? match.home_legs_won;
 		const newAwayLegs = update.away_legs_won ?? match.away_legs_won;
@@ -239,7 +240,7 @@ export const actions: Actions = {
 		}
 
 		const tournament = await tournamentRepo.getById(params.id);
-		const legsToWin = tournament ? Math.ceil(tournament.sets_per_match / 2) : 3;
+		const legsToWin = tournament ? getLegsToWin(tournament, match.round) : 3;
 		const newHomeLegs = update.home_legs_won ?? match.home_legs_won;
 		const newAwayLegs = update.away_legs_won ?? match.away_legs_won;
 
@@ -269,7 +270,7 @@ export const actions: Actions = {
 		if (!match) return fail(404, { error: 'Match not found' });
 
 		const tournament = await tournamentRepo.getById(params.id);
-		const legsToWin = tournament ? Math.ceil(tournament.sets_per_match / 2) : 3;
+		const legsToWin = tournament ? getLegsToWin(tournament, match.round) : 3;
 
 		// Award all remaining legs to opponent
 		const winnerSide = forfeitSide === 'home' ? 'away' : 'home';

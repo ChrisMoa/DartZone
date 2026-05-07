@@ -221,7 +221,7 @@ export class SqlitePlayerRepository implements PlayerRepository {
 
 const TOURNAMENT_COLUMNS = `id, name, game_mode, format, legs_per_set, sets_per_match,
 	start_date, end_date, status, organizer_name, organizer_contact, organizer_note,
-	track_players, (organizer_logo IS NOT NULL) as has_organizer_logo`;
+	track_players, round_sets_per_match, (organizer_logo IS NOT NULL) as has_organizer_logo`;
 
 interface TournamentRow {
 	id: string;
@@ -237,6 +237,7 @@ interface TournamentRow {
 	organizer_contact: string | null;
 	organizer_note: string | null;
 	track_players: number;
+	round_sets_per_match: string | null;
 	has_organizer_logo: number;
 }
 
@@ -244,6 +245,21 @@ export class SqliteTournamentRepository implements TournamentRepository {
 	constructor(private db: Database.Database) {}
 
 	private rowToTournament(row: TournamentRow): Tournament {
+		let round_sets_per_match: Record<string, number> | null = null;
+		if (row.round_sets_per_match) {
+			try {
+				const parsed = JSON.parse(row.round_sets_per_match);
+				if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+					const out: Record<string, number> = {};
+					for (const [k, v] of Object.entries(parsed)) {
+						if (typeof v === 'number' && Number.isFinite(v) && v > 0) out[k] = v;
+					}
+					if (Object.keys(out).length > 0) round_sets_per_match = out;
+				}
+			} catch {
+				/* malformed JSON → treat as null */
+			}
+		}
 		return {
 			id: row.id,
 			name: row.name,
@@ -258,7 +274,8 @@ export class SqliteTournamentRepository implements TournamentRepository {
 			has_organizer_logo: row.has_organizer_logo === 1,
 			organizer_contact: row.organizer_contact,
 			organizer_note: row.organizer_note,
-			track_players: row.track_players === 1
+			track_players: row.track_players === 1,
+			round_sets_per_match
 		};
 	}
 
@@ -283,8 +300,8 @@ export class SqliteTournamentRepository implements TournamentRepository {
 		const id = generateId();
 		this.db
 			.prepare(
-				`INSERT INTO tournaments (id, name, game_mode, format, legs_per_set, sets_per_match, start_date, end_date, status, organizer_name, organizer_contact, organizer_note, track_players)
-				 VALUES (@id, @name, @game_mode, @format, @legs_per_set, @sets_per_match, @start_date, @end_date, @status, @organizer_name, @organizer_contact, @organizer_note, @track_players)`
+				`INSERT INTO tournaments (id, name, game_mode, format, legs_per_set, sets_per_match, start_date, end_date, status, organizer_name, organizer_contact, organizer_note, track_players, round_sets_per_match)
+				 VALUES (@id, @name, @game_mode, @format, @legs_per_set, @sets_per_match, @start_date, @end_date, @status, @organizer_name, @organizer_contact, @organizer_note, @track_players, @round_sets_per_match)`
 			)
 			.run({
 				id,
@@ -299,7 +316,10 @@ export class SqliteTournamentRepository implements TournamentRepository {
 				organizer_name: data.organizer_name ?? null,
 				organizer_contact: data.organizer_contact ?? null,
 				organizer_note: data.organizer_note ?? null,
-				track_players: data.track_players ? 1 : 0
+				track_players: data.track_players ? 1 : 0,
+				round_sets_per_match: data.round_sets_per_match
+					? JSON.stringify(data.round_sets_per_match)
+					: null
 			});
 		return (await this.getById(id))!;
 	}
@@ -315,7 +335,8 @@ export class SqliteTournamentRepository implements TournamentRepository {
 				 start_date = @start_date, end_date = @end_date,
 				 status = @status, organizer_name = @organizer_name,
 				 organizer_contact = @organizer_contact, organizer_note = @organizer_note,
-				 track_players = @track_players
+				 track_players = @track_players,
+				 round_sets_per_match = @round_sets_per_match
 				 WHERE id = @id`
 			)
 			.run({
@@ -323,7 +344,10 @@ export class SqliteTournamentRepository implements TournamentRepository {
 				organizer_name: updated.organizer_name ?? null,
 				organizer_contact: updated.organizer_contact ?? null,
 				organizer_note: updated.organizer_note ?? null,
-				track_players: updated.track_players ? 1 : 0
+				track_players: updated.track_players ? 1 : 0,
+				round_sets_per_match: updated.round_sets_per_match
+					? JSON.stringify(updated.round_sets_per_match)
+					: null
 			});
 		return this.getById(id);
 	}

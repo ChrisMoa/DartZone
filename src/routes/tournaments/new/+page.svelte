@@ -1,5 +1,10 @@
 <script lang="ts">
 	let { form } = $props();
+
+	// Track format reactively so the per-round inputs only show for KO.
+	let format = $state<'round_robin' | 'knockout'>(
+		((form?.values?.format as string) ?? 'round_robin') as 'round_robin' | 'knockout'
+	);
 </script>
 
 <div class="mx-auto max-w-lg">
@@ -34,7 +39,13 @@
 			</div>
 			<div class="form-control flex-1">
 				<label class="label" for="format">Format</label>
-				<select id="format" name="format" class="select select-bordered w-full" data-testid="tournament-form-format">
+				<select
+					id="format"
+					name="format"
+					class="select select-bordered w-full"
+					bind:value={format}
+					data-testid="tournament-form-format"
+				>
 					<option value="round_robin">Jeder gegen Jeden</option>
 					<option value="knockout">K.O.</option>
 				</select>
@@ -47,10 +58,78 @@
 				<input type="number" id="legs_per_set" name="legs_per_set" class="input input-bordered w-full" value="3" min="1" max="15" />
 			</div>
 			<div class="form-control flex-1">
-				<label class="label" for="sets_per_match">Sets pro Match</label>
+				<label class="label" for="sets_per_match">
+					Sets pro Match {#if format === 'knockout'}(Standard, kann pro Runde ueberschrieben werden){/if}
+				</label>
 				<input type="number" id="sets_per_match" name="sets_per_match" class="input input-bordered w-full" value="5" min="1" max="13" />
 			</div>
 		</div>
+
+		{#if format === 'knockout'}
+			<div class="card bg-base-200 border border-base-300">
+				<div class="card-body p-4">
+					<h3 class="font-semibold text-sm mb-1">Best-of-N pro Runde</h3>
+					<p class="text-xs text-base-content/60 mb-3">
+						Standard ist 'Sets pro Match' oben. Hier kannst du jede Runde individuell anpassen
+						(typisch: Achtel/Viertel kuerzer, Halb/Final laenger).
+					</p>
+					<div class="grid grid-cols-2 gap-3">
+						<div class="form-control">
+							<label class="label py-1" for="sets_achtel">Achtelfinale</label>
+							<input
+								type="number"
+								id="sets_achtel"
+								name="sets_achtel"
+								class="input input-bordered input-sm w-full"
+								value="3"
+								min="1"
+								max="13"
+								data-testid="form-sets-achtel"
+							/>
+						</div>
+						<div class="form-control">
+							<label class="label py-1" for="sets_viertel">Viertelfinale</label>
+							<input
+								type="number"
+								id="sets_viertel"
+								name="sets_viertel"
+								class="input input-bordered input-sm w-full"
+								value="3"
+								min="1"
+								max="13"
+								data-testid="form-sets-viertel"
+							/>
+						</div>
+						<div class="form-control">
+							<label class="label py-1" for="sets_halb">Halbfinale</label>
+							<input
+								type="number"
+								id="sets_halb"
+								name="sets_halb"
+								class="input input-bordered input-sm w-full"
+								value="5"
+								min="1"
+								max="13"
+								data-testid="form-sets-halb"
+							/>
+						</div>
+						<div class="form-control">
+							<label class="label py-1" for="sets_final">Finale</label>
+							<input
+								type="number"
+								id="sets_final"
+								name="sets_final"
+								class="input input-bordered input-sm w-full"
+								value="5"
+								min="1"
+								max="13"
+								data-testid="form-sets-final"
+							/>
+						</div>
+					</div>
+				</div>
+			</div>
+		{/if}
 
 		<div class="form-control">
 			<label class="label" for="start_date">Datum</label>
