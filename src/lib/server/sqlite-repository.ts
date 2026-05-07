@@ -221,7 +221,7 @@ export class SqlitePlayerRepository implements PlayerRepository {
 
 const TOURNAMENT_COLUMNS = `id, name, game_mode, format, legs_per_set, sets_per_match,
 	start_date, end_date, status, organizer_name, organizer_contact, organizer_note,
-	track_players, round_sets_per_match, (organizer_logo IS NOT NULL) as has_organizer_logo`;
+	track_players, round_sets_per_match, play_all_legs, (organizer_logo IS NOT NULL) as has_organizer_logo`;
 
 interface TournamentRow {
 	id: string;
@@ -238,6 +238,7 @@ interface TournamentRow {
 	organizer_note: string | null;
 	track_players: number;
 	round_sets_per_match: string | null;
+	play_all_legs: number;
 	has_organizer_logo: number;
 }
 
@@ -275,7 +276,8 @@ export class SqliteTournamentRepository implements TournamentRepository {
 			organizer_contact: row.organizer_contact,
 			organizer_note: row.organizer_note,
 			track_players: row.track_players === 1,
-			round_sets_per_match
+			round_sets_per_match,
+			play_all_legs: row.play_all_legs === 1
 		};
 	}
 
@@ -300,8 +302,8 @@ export class SqliteTournamentRepository implements TournamentRepository {
 		const id = generateId();
 		this.db
 			.prepare(
-				`INSERT INTO tournaments (id, name, game_mode, format, legs_per_set, sets_per_match, start_date, end_date, status, organizer_name, organizer_contact, organizer_note, track_players, round_sets_per_match)
-				 VALUES (@id, @name, @game_mode, @format, @legs_per_set, @sets_per_match, @start_date, @end_date, @status, @organizer_name, @organizer_contact, @organizer_note, @track_players, @round_sets_per_match)`
+				`INSERT INTO tournaments (id, name, game_mode, format, legs_per_set, sets_per_match, start_date, end_date, status, organizer_name, organizer_contact, organizer_note, track_players, round_sets_per_match, play_all_legs)
+				 VALUES (@id, @name, @game_mode, @format, @legs_per_set, @sets_per_match, @start_date, @end_date, @status, @organizer_name, @organizer_contact, @organizer_note, @track_players, @round_sets_per_match, @play_all_legs)`
 			)
 			.run({
 				id,
@@ -319,7 +321,8 @@ export class SqliteTournamentRepository implements TournamentRepository {
 				track_players: data.track_players ? 1 : 0,
 				round_sets_per_match: data.round_sets_per_match
 					? JSON.stringify(data.round_sets_per_match)
-					: null
+					: null,
+				play_all_legs: data.play_all_legs ? 1 : 0
 			});
 		return (await this.getById(id))!;
 	}
@@ -336,7 +339,8 @@ export class SqliteTournamentRepository implements TournamentRepository {
 				 status = @status, organizer_name = @organizer_name,
 				 organizer_contact = @organizer_contact, organizer_note = @organizer_note,
 				 track_players = @track_players,
-				 round_sets_per_match = @round_sets_per_match
+				 round_sets_per_match = @round_sets_per_match,
+				 play_all_legs = @play_all_legs
 				 WHERE id = @id`
 			)
 			.run({
@@ -347,7 +351,8 @@ export class SqliteTournamentRepository implements TournamentRepository {
 				track_players: updated.track_players ? 1 : 0,
 				round_sets_per_match: updated.round_sets_per_match
 					? JSON.stringify(updated.round_sets_per_match)
-					: null
+					: null,
+				play_all_legs: updated.play_all_legs ? 1 : 0
 			});
 		return this.getById(id);
 	}

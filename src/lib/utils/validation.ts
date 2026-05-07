@@ -61,7 +61,8 @@ export const tournamentSchema = z.object({
 		.record(z.string(), z.number().int().min(1).max(13))
 		.nullable()
 		.optional()
-		.default(null)
+		.default(null),
+	play_all_legs: z.boolean().default(false)
 });
 
 export type ClubFormData = z.infer<typeof clubSchema>;

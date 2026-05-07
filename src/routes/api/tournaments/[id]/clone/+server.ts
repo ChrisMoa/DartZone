@@ -47,10 +47,10 @@ export const POST: RequestHandler = async ({ params, request }) => {
 		db.prepare(
 			`INSERT INTO tournaments (id, name, game_mode, format, legs_per_set, sets_per_match,
 				start_date, end_date, status, organizer_name, organizer_logo, organizer_logo_mime,
-				organizer_contact, organizer_note, track_players, round_sets_per_match)
+				organizer_contact, organizer_note, track_players, round_sets_per_match, play_all_legs)
 			 SELECT ?, ?, game_mode, format, legs_per_set, sets_per_match,
 				start_date, end_date, 'running', organizer_name, organizer_logo, organizer_logo_mime,
-				organizer_contact, organizer_note, track_players, round_sets_per_match
+				organizer_contact, organizer_note, track_players, round_sets_per_match, play_all_legs
 			 FROM tournaments WHERE id = ?`
 		).run(newId, newName, params.id);
 

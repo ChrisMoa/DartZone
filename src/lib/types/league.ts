@@ -21,6 +21,10 @@ export interface Tournament {
 	 *  e.g. {"Achtelfinale": 3, "Viertelfinale": 3, "Halbfinale": 5, "Finale": 5}
 	 *  Falls back to the global sets_per_match if a round isn't listed. */
 	round_sets_per_match: Record<string, number> | null;
+	/** When true, every match plays all `sets_per_match` legs even if one side
+	 *  already has more wins than can be caught up. The winner is the side with
+	 *  more wins after the final leg. */
+	play_all_legs: boolean;
 }
 
 export interface Match {

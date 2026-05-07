@@ -146,6 +146,14 @@
 	// Best-of / match progress derived values (per-round override aware)
 	const legsToWin = $derived(getLegsToWin(data.tournament, data.match.round));
 	const totalLegs = $derived(getSetsPerMatch(data.tournament, data.match.round));
+	const playAllLegs = $derived(!!data.tournament.play_all_legs);
+
+	// "Match completed" once a side has won enough legs (default) or once
+	// all legs have been played (play-all mode).
+	function isMatchOver(home: number, away: number): boolean {
+		if (playAllLegs) return home + away >= totalLegs;
+		return home >= legsToWin || away >= legsToWin;
+	}
 
 	const bestOfText = $derived(`Best of ${totalLegs} Legs`);
 
@@ -659,7 +667,7 @@
 			closeForfeitDialog();
 
 			// Check match completion
-			if (result.data?.matchCompleted || homeLegsWon >= legsToWin || awayLegsWon >= legsToWin) {
+			if (result.data?.matchCompleted || isMatchOver(homeLegsWon, awayLegsWon)) {
 				matchCompleted = true;
 				return;
 			}
@@ -799,7 +807,7 @@
 			}
 
 			// Check for match completion
-			if (homeLegsWon >= legsToWin || awayLegsWon >= legsToWin) {
+			if (isMatchOver(homeLegsWon, awayLegsWon)) {
 				matchCompleted = true;
 				return;
 			}

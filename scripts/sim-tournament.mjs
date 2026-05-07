@@ -225,13 +225,23 @@ async function playMatch(tournament, matchInitial) {
 		}
 	}
 
-	const legsToWin = Math.ceil(tournament.sets_per_match / 2);
+	// Respect per-round best-of-N + play_all_legs override on the tournament
+	const setsPerMatch =
+		(tournament.round_sets_per_match && tournament.round_sets_per_match[matchInitial.round]) ??
+		tournament.sets_per_match;
+	const legsToWin = Math.ceil(setsPerMatch / 2);
+	const playAllLegs = !!tournament.play_all_legs;
 	let homeLegs = matchInitial.home_legs_won;
 	let awayLegs = matchInitial.away_legs_won;
 	let legNumber = homeLegs + awayLegs + 1;
 	let startingPlayer = legNumber % 2 === 1 ? 'home' : 'away';
 
-	while (homeLegs < legsToWin && awayLegs < legsToWin) {
+	const matchOver = () =>
+		playAllLegs
+			? homeLegs + awayLegs >= setsPerMatch
+			: homeLegs >= legsToWin || awayLegs >= legsToWin;
+
+	while (!matchOver()) {
 		await simulateLeg(tournament, matchInitial, legNumber, startingPlayer);
 
 		const winnerSide = Math.random() < 0.5 ? 'home' : 'away';

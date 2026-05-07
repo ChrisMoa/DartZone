@@ -39,7 +39,8 @@ export const actions: Actions = {
 			organizer_contact: (formData.get('organizer_contact') as string) || null,
 			organizer_note: (formData.get('organizer_note') as string) || null,
 			track_players: formData.get('track_players') != null,
-			round_sets_per_match
+			round_sets_per_match,
+			play_all_legs: formData.get('play_all_legs') != null
 		};
 
 		const result = tournamentSchema.safeParse(raw);
@@ -58,7 +59,8 @@ export const actions: Actions = {
 			organizer_contact: raw.organizer_contact,
 			organizer_note: raw.organizer_note,
 			track_players: raw.track_players,
-			round_sets_per_match
+			round_sets_per_match,
+			play_all_legs: raw.play_all_legs
 		});
 
 		// Handle logo upload

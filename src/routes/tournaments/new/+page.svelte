@@ -232,6 +232,25 @@
 			</span>
 		</div>
 
+		<!-- Always play all legs (no early-end on majority) -->
+		<div class="form-control">
+			<label class="label cursor-pointer justify-start gap-3">
+				<input
+					type="checkbox"
+					name="play_all_legs"
+					class="checkbox checkbox-primary"
+					data-testid="play-all-legs-checkbox"
+				/>
+				<span>Alle Legs spielen (auch nach Entscheidung)</span>
+			</label>
+			<span class="label text-sm text-base-content/60 -mt-2 ml-10">
+				Standard: das Match endet, sobald ein Verein die Mehrheit der Legs
+				gewonnen hat (Best of 3 → bis 2:0/2:1, Best of 5 → bis 3:x).
+				Aktivieren, um immer alle 3/5 Legs zu spielen — Sieger ist dann das
+				Team mit den meisten Siegen am Ende.
+			</span>
+		</div>
+
 		<div class="flex gap-2 justify-end mt-4">
 			<a href="/tournaments" class="btn btn-ghost">Abbrechen</a>
 			<button type="submit" class="btn btn-primary" data-testid="tournament-form-submit">Erstellen</button>
