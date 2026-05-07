@@ -52,3 +52,6 @@ scripts/import-mannschaften.mjs
 *.tsbuildinfo
 CLAUDE.md
 DartZone_ImplementationPlan.md
+
+# Local screenshots — do not commit
+Bildschirmfoto*.png
