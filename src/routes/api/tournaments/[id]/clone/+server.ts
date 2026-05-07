@@ -42,14 +42,15 @@ export const POST: RequestHandler = async ({ params, request }) => {
 		const newId = randomUUID();
 
 		// Copy tournament row (status='running' so the bracket is immediately playable;
-		// matches start as 'scheduled' below)
+		// matches start as 'scheduled' below). Important: copy round_sets_per_match
+		// so per-round best-of-N overrides survive cloning.
 		db.prepare(
 			`INSERT INTO tournaments (id, name, game_mode, format, legs_per_set, sets_per_match,
 				start_date, end_date, status, organizer_name, organizer_logo, organizer_logo_mime,
-				organizer_contact, organizer_note, track_players)
+				organizer_contact, organizer_note, track_players, round_sets_per_match)
 			 SELECT ?, ?, game_mode, format, legs_per_set, sets_per_match,
 				start_date, end_date, 'running', organizer_name, organizer_logo, organizer_logo_mime,
-				organizer_contact, organizer_note, track_players
+				organizer_contact, organizer_note, track_players, round_sets_per_match
 			 FROM tournaments WHERE id = ?`
 		).run(newId, newName, params.id);
 
