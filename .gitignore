@@ -53,5 +53,8 @@ scripts/import-mannschaften.mjs
 CLAUDE.md
 DartZone_ImplementationPlan.md
 
-# Local screenshots — do not commit
-Bildschirmfoto*.png
+# Images — never commit by default. Use `git add -f path.png` to force-add a
+# legitimate static asset; this prevents shared user screenshots from sneaking in.
+*.png
+*.jpg
+*.jpeg
