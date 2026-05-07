@@ -127,6 +127,39 @@
 		}
 	}
 
+	// --- Clone ---
+	let cloning = $state(false);
+	async function cloneTournament() {
+		if (cloning) return;
+		const defaultName = `${tournament.name} (Kopie)`;
+		const name = prompt(
+			'Name der Kopie eingeben:\n\n' +
+				'Die Kopie uebernimmt alle Einstellungen, Vereine, Per-Runde-Konfiguration ' +
+				'und das aktuelle Bracket-Design — Matches starten aber wieder bei 0:0. ' +
+				'Wirft, Trinkwertungs-Eintraege und Spectator-Konfig werden NICHT kopiert.',
+			defaultName
+		);
+		if (name === null) return;
+		cloning = true;
+		try {
+			const res = await fetch(`/api/tournaments/${data.tournament.id}/clone`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ name: name.trim() || defaultName })
+			});
+			if (!res.ok) {
+				alert(`Klonen fehlgeschlagen (${res.status})`);
+				return;
+			}
+			const body = (await res.json()) as { tournament: { id: string } };
+			window.location.href = `/tournaments/${body.tournament.id}`;
+		} catch (err) {
+			alert('Netzwerkfehler beim Klonen: ' + (err instanceof Error ? err.message : String(err)));
+		} finally {
+			cloning = false;
+		}
+	}
+
 	$effect(() => {
 		tournament = data.tournament;
 		standings = data.standings;
@@ -174,9 +207,21 @@
 		<span class="badge {STATUS_BADGE[tournament.status].class}" data-testid="tournament-status-badge">
 			{STATUS_BADGE[tournament.status].label}
 		</span>
+		<button
+			class="btn btn-sm btn-outline ml-auto"
+			onclick={cloneTournament}
+			disabled={cloning}
+			title="Erstellt eine frische Kopie des Turniers (gleiche Vereine + Einstellungen, neue Spielergebnisse)"
+			data-testid="clone-tournament-btn"
+		>
+			{#if cloning}
+				<span class="loading loading-spinner loading-xs"></span>
+			{/if}
+			Klonen
+		</button>
 		<a
 			href="/tournaments/{tournament.id}/matches"
-			class="btn btn-sm btn-primary ml-auto"
+			class="btn btn-sm btn-primary"
 			data-testid="organizer-view-link"
 		>
 			Organisator-Ansicht
