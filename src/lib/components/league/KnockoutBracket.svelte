@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { invalidateAll } from '$app/navigation';
 	import type { Match } from '$lib/types/league.js';
 	import ClubCrest from '$lib/components/clubs/ClubCrest.svelte';
 
@@ -8,6 +9,82 @@
 	}
 
 	let { matches, tournamentId }: Props = $props();
+
+	// --- Swap dialog state ---
+	let swapSource = $state<Match | null>(null);
+	let swapBusy = $state(false);
+	let swapError = $state<string | null>(null);
+	let longPressTimer: ReturnType<typeof setTimeout> | null = null;
+
+	function canSwap(m: Match | null): boolean {
+		return !!m && m.status === 'scheduled' && m.home_legs_won === 0 && m.away_legs_won === 0;
+	}
+
+	function openSwapDialog(m: Match) {
+		if (!canSwap(m)) return;
+		swapSource = m;
+		swapError = null;
+	}
+
+	function closeSwapDialog() {
+		swapSource = null;
+		swapError = null;
+		swapBusy = false;
+	}
+
+	function onContextMenu(e: MouseEvent, m: Match) {
+		if (!canSwap(m)) return;
+		e.preventDefault();
+		openSwapDialog(m);
+	}
+
+	function onTouchStart(m: Match) {
+		if (!canSwap(m)) return;
+		longPressTimer = setTimeout(() => {
+			openSwapDialog(m);
+			longPressTimer = null;
+		}, 600);
+	}
+	function cancelLongPress() {
+		if (longPressTimer) {
+			clearTimeout(longPressTimer);
+			longPressTimer = null;
+		}
+	}
+
+	const swapCandidates = $derived.by(() => {
+		if (!swapSource) return [] as Match[];
+		return matches.filter(
+			(c) =>
+				c.id !== swapSource!.id &&
+				(c.round ?? null) === (swapSource!.round ?? null) &&
+				canSwap(c)
+		);
+	});
+
+	async function performSwap(target: Match) {
+		if (!swapSource || swapBusy) return;
+		swapBusy = true;
+		swapError = null;
+		try {
+			const res = await fetch(`/api/tournaments/${tournamentId}/matches/swap`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ matchIdA: swapSource.id, matchIdB: target.id })
+			});
+			if (!res.ok) {
+				const t = await res.text().catch(() => '');
+				swapError = `Tausch fehlgeschlagen (${res.status}): ${t.slice(0, 200)}`;
+				return;
+			}
+			closeSwapDialog();
+			await invalidateAll();
+		} catch (err) {
+			swapError = err instanceof Error ? err.message : String(err);
+		} finally {
+			swapBusy = false;
+		}
+	}
 
 	const ROUND_ORDER: Record<string, number> = {
 		'Runde 1': 0,
@@ -111,13 +188,21 @@
 							{/if}
 
 							<!-- match card (fixed-size rectangle) -->
+							<!-- svelte-ignore a11y_no_static_element_interactions -->
 							<div
 								class="bracket-card"
 								class:bracket-card--scheduled={match?.status === 'scheduled'}
 								class:bracket-card--live={match?.status === 'in_progress'}
 								class:bracket-card--completed={match?.status === 'completed'}
 								class:bracket-card--tbd={!match}
+								class:bracket-card--swap-source={match && swapSource?.id === match.id}
 								data-testid="bracket-match"
+								oncontextmenu={match ? (e) => onContextMenu(e, match) : undefined}
+								ontouchstart={match ? () => onTouchStart(match) : undefined}
+								ontouchend={cancelLongPress}
+								ontouchmove={cancelLongPress}
+								ontouchcancel={cancelLongPress}
+								title={canSwap(match) ? 'Rechtsklick / Lang-Druecken: mit anderem Spiel tauschen' : undefined}
 							>
 								{#if match}
 									<!-- Home -->
@@ -203,6 +288,64 @@
 				</div>
 			</div>
 		{/each}
+
+		<!-- Swap dialog -->
+		{#if swapSource}
+			<div class="modal modal-open" data-testid="swap-modal">
+				<div class="modal-box max-w-md">
+					<h3 class="font-bold text-lg">Spiel verschieben</h3>
+					<p class="text-sm text-base-content/70 mt-1">
+						<strong>{swapSource.home_club.short_name}</strong> vs
+						<strong>{swapSource.away_club.short_name}</strong>
+						<span class="text-base-content/50">({swapSource.round})</span>
+					</p>
+					<p class="text-sm text-base-content/60 mt-2">
+						Mit welchem Spiel der gleichen Runde tauschen? Beide Match-IDs bleiben
+						erhalten — nur die Vereins-Zuordnung wird vertauscht.
+					</p>
+
+					{#if swapError}
+						<div class="alert alert-error text-sm mt-3" data-testid="swap-error">
+							{swapError}
+						</div>
+					{/if}
+
+					{#if swapCandidates.length === 0}
+						<p class="mt-4 text-sm text-base-content/60 italic">
+							Keine tauschbaren Spiele in dieser Runde gefunden
+							(nur geplante Spiele ohne Spielstand sind moeglich).
+						</p>
+					{:else}
+						<div class="flex flex-col gap-1.5 mt-3 max-h-72 overflow-y-auto">
+							{#each swapCandidates as cand (cand.id)}
+								<button
+									class="btn btn-sm btn-outline btn-block justify-start"
+									onclick={() => performSwap(cand)}
+									disabled={swapBusy}
+									data-testid="swap-target"
+									data-match-id={cand.id}
+								>
+									{#if swapBusy}
+										<span class="loading loading-spinner loading-xs"></span>
+									{/if}
+									<span class="font-semibold">{cand.home_club.short_name}</span>
+									<span class="text-base-content/50">vs</span>
+									<span class="font-semibold">{cand.away_club.short_name}</span>
+								</button>
+							{/each}
+						</div>
+					{/if}
+
+					<div class="modal-action">
+						<button class="btn btn-ghost btn-sm" onclick={closeSwapDialog}>
+							Abbrechen
+						</button>
+					</div>
+				</div>
+				<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+				<div class="modal-backdrop" onclick={closeSwapDialog}></div>
+			</div>
+		{/if}
 
 		{#if finaleWinner}
 			<div class="bracket-round bracket-round--trophy">
@@ -356,6 +499,15 @@
 
 	.bracket-card--scheduled {
 		border-color: color-mix(in oklch, var(--color-info) 70%, transparent);
+	}
+
+	.bracket-card--scheduled {
+		cursor: context-menu;
+	}
+
+	.bracket-card--swap-source {
+		outline: 3px dashed var(--color-warning);
+		outline-offset: 2px;
 	}
 
 	.bracket-card--live {
