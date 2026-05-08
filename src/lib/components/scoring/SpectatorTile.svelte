@@ -208,8 +208,8 @@
 						⌀ Schnitt
 					</span>
 					<span
-						class="font-black tabular-nums leading-none {homeIsActive ? 'text-primary' : ''}"
-						style="font-size: clamp(3rem, 20cqw, 16rem);"
+						class="font-bold tabular-nums leading-none text-base-content/80"
+						style="font-size: clamp(2.25rem, 12cqw, 11rem);"
 					>
 						{live.home_average.toFixed(1)}
 					</span>
@@ -221,8 +221,8 @@
 							Rest
 						</span>
 						<span
-							class="font-bold tabular-nums leading-none text-base-content/80"
-							style="font-size: clamp(2.25rem, 12cqw, 11rem);"
+							class="font-black tabular-nums leading-none"
+							style="font-size: clamp(3rem, 20cqw, 16rem);"
 						>
 							{live.home_remaining}
 						</span>
@@ -238,8 +238,8 @@
 						⌀ Schnitt
 					</span>
 					<span
-						class="font-black tabular-nums leading-none {awayIsActive ? 'text-primary' : ''}"
-						style="font-size: clamp(3rem, 20cqw, 16rem);"
+						class="font-bold tabular-nums leading-none text-base-content/80"
+						style="font-size: clamp(2.25rem, 12cqw, 11rem);"
 					>
 						{live.away_average.toFixed(1)}
 					</span>
@@ -251,8 +251,8 @@
 							Rest
 						</span>
 						<span
-							class="font-bold tabular-nums leading-none text-base-content/80"
-							style="font-size: clamp(2.25rem, 12cqw, 11rem);"
+							class="font-black tabular-nums leading-none"
+							style="font-size: clamp(3rem, 20cqw, 16rem);"
 						>
 							{live.away_remaining}
 						</span>
